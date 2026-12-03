@@ -1,4 +1,4 @@
-package gui;
+package gui.guiHaushaltsRoboter;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -10,14 +10,17 @@ import business.Haushaltsroboter;
 import business.HaushaltsroboterModel;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import ownUtil.Observer;
 
-public class HaushaltsroboterControl {
+public class HaushaltsroboterControl implements Observer{
 	private HaushaltsroboterView view;
 	private HaushaltsroboterModel model;
 	
 	public HaushaltsroboterControl(Stage primaryStage) {
-		this.model = new HaushaltsroboterModel();
+		this.model = model.getInstance();
 		this.view = new HaushaltsroboterView(this, model, primaryStage);
+		this.model.addObserver(this);
+
 	}
 	
 	   public void nehmeHaushaltsroboterAuf(){
@@ -84,5 +87,10 @@ public class HaushaltsroboterControl {
 				view.zeigeFehlermeldungsfensterAn(
 					"Unbekannter Fehler beim Speichern!");
 			}
+		}
+
+		@Override
+		public void update() {
+			zeigeHaushaltsroboterAn();			
 		}
 }

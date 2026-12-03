@@ -1,4 +1,4 @@
-package gui;
+package gui.guiHaushaltsRoboter;
 
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;

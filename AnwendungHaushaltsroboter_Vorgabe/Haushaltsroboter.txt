@@ -1,0 +1,5 @@
+Saugroboter
+299.0
+ModelX
+Lasersensor
+schwarz_weiss

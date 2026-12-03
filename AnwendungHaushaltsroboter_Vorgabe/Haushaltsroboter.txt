@@ -1,5 +1,560 @@
-Saugroboter
-299.0
-ModelX
-Lasersensor
-schwarz_weiss
+========================================================================
+PRAKTIKUM 3: SINGLETON & OBSERVER - COMPLETE REFERENCE (HAUSHALTSROBOTER)
+========================================================================
+
+QUICK CHECKLIST:
+1. Packages:
+   - gui.guiHaushaltsroboter (HaushaltsroboterControl, HaushaltsroboterView)
+   - gui.guiStaedtischeEinrichtungen (StaedtischeEinrichtungenControl, StaedtischeEinrichtungenView)
+   - ownUtil (Observer, Observable)
+   - business (HaushaltsroboterModel)
+   - main (Main)
+   * Tip: In Eclipse, use Refactor -> Rename (Alt+Shift+R) to nest packages under "gui.".
+
+2. Singleton (HaushaltsroboterModel):
+   - private static HaushaltsroboterModel theInstance = null;
+   - private HaushaltsroboterModel() {}
+   - public static HaushaltsroboterModel getInstance()
+   - Both Controls use: this.model = HaushaltsroboterModel.getInstance();
+
+3. Observer (ownUtil + Model + Controls):
+   - Model implements Observable, has Vector<Observer>, calls notifyObservers()
+     at the end of setHaushaltsroboter() AND leseAusDatei().
+   - Both Controls implement Observer, call this.model.addObserver(this);
+     AFTER creating the View, and implement update() -> zeigeHaushaltsroboterAn();
+   - Comment out the two "wurde aufgenommen!" / "wurde gelesen!" popups in HaushaltsroboterControl.
+
+   * IF VIEWS ARE ASSIGNED AS OBSERVER INSTEAD OF CONTROLS:
+     Move "implements Observer", "this.model.addObserver(this);" (in constructor),
+     and "public void update() { control.zeigeHaushaltsroboterAn(); }"
+     from both Controls into both Views.
+
+========================================================================
+1. ownUtil/Observer.java (NEW)
+========================================================================
+package ownUtil;
+
+public interface Observer {
+	public void update();
+}
+
+========================================================================
+2. ownUtil/Observable.java (NEW)
+========================================================================
+package ownUtil;
+
+public interface Observable {
+	public void addObserver(Observer obs);
+	public void removeObserver(Observer obs);
+	public void notifyObservers();
+}
+
+========================================================================
+3. business/HaushaltsroboterModel.java (SINGLETON + OBSERVABLE)
+========================================================================
+package business;
+
+import java.io.BufferedWriter;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.Vector;
+
+import fileCreatorsHalak.ConcreteCreatorA;
+import fileCreatorsHalak.ConcreteCreatorB;
+import fileCreatorsHalak.ReaderCreatorHalak;
+import fileCreatorsHalak.ReaderProductHalak;
+import ownUtil.Observable;
+import ownUtil.Observer;
+
+public class HaushaltsroboterModel implements Observable{
+	private static HaushaltsroboterModel theInstance = null;
+    private Haushaltsroboter haushaltsroboter;
+    private Vector<Observer> observers = new Vector<Observer>();
+    
+    private HaushaltsroboterModel() {
+    }
+    
+    public static HaushaltsroboterModel getInstance() {
+        if (theInstance == null) {
+            theInstance = new HaushaltsroboterModel();
+        }
+        return theInstance;
+    }
+    
+	public Haushaltsroboter getHaushaltsroboter() {
+		return haushaltsroboter;
+	}
+
+	public void setHaushaltsroboter(Haushaltsroboter haushaltsroboter) {
+		this.haushaltsroboter = haushaltsroboter;
+		notifyObservers();
+	}
+
+    public void leseAusDatei(String typ) throws IOException{
+	    ReaderCreatorHalak creator = null;
+	    
+    	if("csv".equals(typ)){
+    		creator = new ConcreteCreatorA();
+    		
+    	}else if("txt".equals(typ)) {
+    		creator = new ConcreteCreatorB();
+    	}    		
+    	
+    	ReaderProductHalak reader = creator.factoryMethod();
+
+      	String[] zeile = reader.leseAusDatei();
+      	this.haushaltsroboter = new Haushaltsroboter(zeile[0], 
+      		Float.parseFloat(zeile[1]), 
+      		zeile[2], 
+      		zeile[3], 
+      		zeile[4].split("_"));      	  		
+      	reader.schliesseDatei();
+      	notifyObservers();
+    }      				
+
+	public void schreibeHaushaltsroboterInCsvDatei() throws IOException {
+			BufferedWriter aus 
+				= new BufferedWriter(new FileWriter("HaushaltsroboterAusgabe.csv", true));
+			aus.write(haushaltsroboter.gibHaushaltsroboterZurueck(';'));
+			aus.close();
+	}
+
+	@Override
+	public void addObserver(Observer obs) {
+		this.observers.addElement(obs);
+	}
+
+	@Override
+	public void removeObserver(Observer obs) {
+		this.observers.removeElement(obs);
+	}
+
+	@Override
+	public void notifyObservers() {
+		for (Observer obs : this.observers) {
+			obs.update();
+		}		
+	}
+}
+
+========================================================================
+4. main/Main.java (2 STAGES)
+========================================================================
+package main;
+
+import gui.guiHaushaltsroboter.HaushaltsroboterControl;
+import gui.guiStaedtischeEinrichtungen.StaedtischeEinrichtungenControl;
+import javafx.application.Application;
+import javafx.stage.Stage;
+
+public class Main extends Application {
+	
+	@Override
+	public void start(Stage primaryStage) {
+		new HaushaltsroboterControl(primaryStage);
+		Stage StaedtischeEinrichtungenStage = new Stage();
+		new StaedtischeEinrichtungenControl(StaedtischeEinrichtungenStage);
+	}	
+	
+	public static void main(String[] args){
+		launch(args);
+	}
+}
+
+========================================================================
+5. gui/guiHaushaltsroboter/HaushaltsroboterControl.java (WINDOW 1)
+========================================================================
+package gui.guiHaushaltsroboter;
+
+import java.io.IOException;
+
+import business.Haushaltsroboter;
+import business.HaushaltsroboterModel;
+import javafx.stage.Stage;
+import ownUtil.Observer;
+
+public class HaushaltsroboterControl implements Observer{
+	private HaushaltsroboterView view;
+	private HaushaltsroboterModel model;
+	
+	public HaushaltsroboterControl(Stage primaryStage) {
+		this.model = HaushaltsroboterModel.getInstance();
+		this.view = new HaushaltsroboterView(this, model, primaryStage);
+		this.model.addObserver(this);
+	}
+	
+	   public void nehmeHaushaltsroboterAuf(){
+	    	try{ 
+	    		Haushaltsroboter roboter = new Haushaltsroboter(
+	    			view.getTxtName().getText(), 
+	    			Float.parseFloat(view.getTxtPreis().getText()),
+	   	            view.getTxtModell().getText(),
+	   	        	view.getTxtSensortyp().getText(),
+	    		    view.getTxtFarben().getText().split(";"));
+	    		//view.zeigeInformationsfensterAn("Der Haushaltsroboter wurde aufgenommen!");
+		    	model.setHaushaltsroboter(roboter);
+
+	    	}
+	       	catch(Exception exc){
+	       		view.zeigeFehlermeldungsfensterAn(exc.getMessage());
+	     	}
+	    }
+	   
+	    public void zeigeHaushaltsroboterAn(){
+	    	if(model.getHaushaltsroboter() != null){
+	    		view.getTxtAnzeige().setText(
+	    			model.getHaushaltsroboter().gibHaushaltsroboterZurueck(' '));
+	    	}
+	    	else{
+	    		view.zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+	    	}
+	    }    
+	   
+	    public void leseAusDatei(String typ){
+	    	try {
+	    		model.leseAusDatei(typ);
+	      		if("csv".equals(typ) || "txt".equals(typ)){
+	      	  		//view.zeigeInformationsfensterAn("Der Haushaltsroboter wurde gelesen!");
+	      		}
+	       		else{
+		   			view.zeigeInformationsfensterAn(
+		   				"Noch nicht implementiert!");
+		   		}
+			}
+			catch(IOException exc){
+				exc.printStackTrace();
+				view.zeigeFehlermeldungsfensterAn(
+					"IOException beim Lesen!");
+			}
+			catch(Exception exc){
+				view.zeigeFehlermeldungsfensterAn(
+					"Unbekannter Fehler beim Lesen!");
+			}
+		}
+	    
+		public void schreibeHaushaltsroboterInCsvDatei() {
+			try {
+				model.schreibeHaushaltsroboterInCsvDatei();
+	   			view.zeigeInformationsfensterAn(
+		   			"Die Haushaltsroboter wurden gespeichert!");
+			}	
+			catch(IOException exc){
+				view.zeigeFehlermeldungsfensterAn(
+					"IOException beim Speichern!");
+			}
+			catch(Exception exc){
+				view.zeigeFehlermeldungsfensterAn(
+					"Unbekannter Fehler beim Speichern!");
+			}
+		}
+
+		@Override
+		public void update() {
+			zeigeHaushaltsroboterAn();			
+		}
+}
+
+========================================================================
+6. gui/guiHaushaltsroboter/HaushaltsroboterView.java (WINDOW 1)
+========================================================================
+package gui.guiHaushaltsroboter;
+
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.layout.Pane;
+import javafx.scene.text.Font;
+import javafx.stage.Stage;
+import ownUtil.MeldungsfensterAnzeiger;
+import business.HaushaltsroboterModel;
+
+public class HaushaltsroboterView {
+	private HaushaltsroboterControl control;
+	private HaushaltsroboterModel model;
+	public HaushaltsroboterView(HaushaltsroboterControl control,HaushaltsroboterModel model,Stage primaryStage){
+		this.model = model;
+		this.control = control;
+		Scene scene = new Scene(this.pane, 700, 340);
+		primaryStage.setScene(scene);
+		primaryStage.setTitle("Verwaltung von Haushaltsrobotern");
+		primaryStage.show();
+		this.initKomponenten();
+		this.initListener();
+	}
+	
+    //---Anfang Attribute der grafischen Oberflaeche---
+    private Pane pane     					= new  Pane();
+    private Label lblEingabe    	 		= new Label("Eingabe");
+    private Label lblAnzeige   	 	    	= new Label("Anzeige");
+    private Label lblName 					= new Label("Name:");
+    private Label lblPreis   		 			= new Label("Preis:");
+    private Label lblModell  	 			= new Label("Modell:");
+    private Label lblSensortyp   			= new Label("Letzte Renovierung:");
+    private Label lblFarben  				= new Label("Farben:");
+    private TextField txtName 	 			= new TextField();
+    private TextField txtPreis				= new TextField();
+    private TextField txtModell				= new TextField();
+    private TextField txtSensortyp			= new TextField();
+    private TextField txtFarben	 			= new TextField();
+    private TextArea txtAnzeige  			= new TextArea();
+    private Button btnEingabe 		 		= new Button("Eingabe");
+    private Button btnAnzeige 		 		= new Button("Anzeige");
+    private MenuBar mnbrMenuLeiste  		= new MenuBar();
+    private Menu mnDatei             		= new Menu("Datei");
+    private MenuItem mnItmCsvImport 		= new MenuItem("csv-Import");
+    private MenuItem mnItmTxtImport 		= new MenuItem("txt-Import");
+    private MenuItem mnItmCsvExport 		= new MenuItem("csv-Export");    
+    //-------Ende Attribute der grafischen Oberflaeche-------
+    
+    private void initKomponenten(){
+       	// Labels
+    	lblEingabe.setLayoutX(20);
+    	lblEingabe.setLayoutY(40);
+    	Font font = new Font("Arial", 24); 
+    	lblEingabe.setFont(font);
+    	lblEingabe.setStyle("-fx-font-weight: bold;"); 
+    	lblAnzeige.setLayoutX(400);
+    	lblAnzeige.setLayoutY(40);
+      	lblAnzeige.setFont(font);
+       	lblAnzeige.setStyle("-fx-font-weight: bold;"); 
+       	lblName.setLayoutX(20);
+    	lblName.setLayoutY(90);
+    	lblPreis.setLayoutX(20);
+    	lblPreis.setLayoutY(130);
+    	lblModell.setLayoutX(20);
+    	lblModell.setLayoutY(170);
+    	lblSensortyp.setLayoutX(20);
+    	lblSensortyp.setLayoutY(210);
+    	lblFarben.setLayoutX(20);
+    	lblFarben.setLayoutY(250);    	
+       	pane.getChildren().addAll(lblEingabe, lblAnzeige, 
+       		lblName, lblPreis, lblModell,
+       		lblSensortyp, lblFarben);
+    
+    	// Textfelder
+     	txtName.setLayoutX(170);
+    	txtName.setLayoutY(90);
+    	txtName.setPrefWidth(200);
+    	txtPreis.setLayoutX(170);
+    	txtPreis.setLayoutY(130);
+    	txtPreis.setPrefWidth(200);
+    	txtModell.setLayoutX(170);
+    	txtModell.setLayoutY(170);
+    	txtModell.setPrefWidth(200);
+      	txtSensortyp.setLayoutX(170);
+    	txtSensortyp.setLayoutY(210);
+    	txtSensortyp.setPrefWidth(200);
+    	txtFarben.setLayoutX(170);
+    	txtFarben.setLayoutY(250);
+    	txtFarben.setPrefWidth(200);
+      	pane.getChildren().addAll( 
+     		txtName, txtPreis, txtModell,
+     		txtSensortyp, txtFarben);
+     	
+        // Textbereich	
+        txtAnzeige.setEditable(false);
+     	txtAnzeige.setLayoutX(400);
+    	txtAnzeige.setLayoutY(90);
+     	txtAnzeige.setPrefWidth(270);
+    	txtAnzeige.setPrefHeight(185);
+       	pane.getChildren().add(txtAnzeige); 
+       	
+        // Buttons
+        btnEingabe.setLayoutX(20);
+        btnEingabe.setLayoutY(290);
+        btnAnzeige.setLayoutX(400);
+        btnAnzeige.setLayoutY(290);
+        pane.getChildren().addAll(btnEingabe, btnAnzeige); 
+        
+ 		// Menue
+  	    this.mnbrMenuLeiste.getMenus().add(mnDatei);
+  	    this.mnDatei.getItems().add(mnItmCsvImport);
+  	    this.mnDatei.getItems().add(mnItmTxtImport);
+  	    this.mnDatei.getItems().add(new SeparatorMenuItem());
+  	    this.mnDatei.getItems().add(mnItmCsvExport);
+ 	    pane.getChildren().add(mnbrMenuLeiste);
+   }
+    
+    public TextField getTxtName() { return txtName; }
+	public void setTxtName(TextField txtName) { this.txtName = txtName; }
+	public TextField getTxtPreis() { return txtPreis; }
+	public void setTxtPreis(TextField txtPreis) { this.txtPreis = txtPreis; }
+	public TextField getTxtModell() { return txtModell; }
+	public void setTxtModell(TextField txtModell) { this.txtModell = txtModell; }
+	public TextField getTxtSensortyp() { return txtSensortyp; }
+	public void setTxtSensortyp(TextField txtSensortyp) { this.txtSensortyp = txtSensortyp; }
+	public TextField getTxtFarben() { return txtFarben; }
+	public void setTxtFarben(TextField txtFarben) { this.txtFarben = txtFarben; }
+	public TextArea getTxtAnzeige() { return txtAnzeige; }
+	public void setTxtAnzeige(TextArea txtAnzeige) { this.txtAnzeige = txtAnzeige; }
+
+	private void initListener() {
+	    btnEingabe.setOnAction(new EventHandler<ActionEvent>() {
+            @Override
+            public void handle(ActionEvent e) {
+        	    control.nehmeHaushaltsroboterAuf();
+            }
+	    });
+	    btnAnzeige.setOnAction(new EventHandler<ActionEvent>() {
+	    	@Override
+	        public void handle(ActionEvent e) {
+	            control.zeigeHaushaltsroboterAn();
+	        } 
+   	    });
+	    mnItmCsvImport.setOnAction(new EventHandler<ActionEvent>() {
+	    	@Override
+	        public void handle(ActionEvent e) {
+	       	 	control.leseAusDatei("csv");
+	    	}
+	    });
+	    mnItmTxtImport.setOnAction(new EventHandler<ActionEvent>() {
+		    @Override
+		    public void handle(ActionEvent e) {
+		     	control.leseAusDatei("txt");
+		    }
+    	});
+	    mnItmCsvExport.setOnAction(new EventHandler<ActionEvent>() {
+			@Override
+			public void handle(ActionEvent e) {
+				control.schreibeHaushaltsroboterInCsvDatei();
+			}	
+	    });
+    }
+    
+    void zeigeInformationsfensterAn(String meldung){
+    	new MeldungsfensterAnzeiger(AlertType.INFORMATION,
+    		"Information", meldung).zeigeMeldungsfensterAn();
+    }	
+    
+    void zeigeFehlermeldungsfensterAn(String meldung){
+       	new MeldungsfensterAnzeiger(AlertType.ERROR,
+        	"Fehler", meldung).zeigeMeldungsfensterAn();
+    }
+}
+
+========================================================================
+7. gui/guiStaedtischeEinrichtungen/StaedtischeEinrichtungenControl.java (WINDOW 2)
+========================================================================
+package gui.guiStaedtischeEinrichtungen;
+
+import business.HaushaltsroboterModel;
+import javafx.stage.Stage;
+import ownUtil.Observer;
+
+public class StaedtischeEinrichtungenControl implements Observer{
+
+	private HaushaltsroboterModel model;
+	private StaedtischeEinrichtungenView view;
+
+	public StaedtischeEinrichtungenControl(Stage primaryStage) {
+		this.model = HaushaltsroboterModel.getInstance();
+		this.view = new StaedtischeEinrichtungenView(this, model, primaryStage);
+		this.model.addObserver(this);
+	}
+
+    public void zeigeHaushaltsroboterAn(){
+    	if(model.getHaushaltsroboter() != null){
+    		view.getTxtAnzeige().setText(
+    			model.getHaushaltsroboter().gibHaushaltsroboterZurueck(' '));
+    	}
+    	else{
+    		view.zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+    	}
+    }
+
+	@Override
+	public void update() {
+		zeigeHaushaltsroboterAn();
+	}    
+}
+
+========================================================================
+8. gui/guiStaedtischeEinrichtungen/StaedtischeEinrichtungenView.java (WINDOW 2)
+========================================================================
+package gui.guiStaedtischeEinrichtungen;
+
+import business.HaushaltsroboterModel;
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Alert.AlertType;
+import javafx.scene.layout.Pane;
+import javafx.scene.text.Font;
+import javafx.stage.Stage;
+import ownUtil.MeldungsfensterAnzeiger;
+
+public class StaedtischeEinrichtungenView {
+	
+	private StaedtischeEinrichtungenControl control;
+	private HaushaltsroboterModel model;
+	
+	public StaedtischeEinrichtungenView(StaedtischeEinrichtungenControl control,
+			HaushaltsroboterModel model, Stage primaryStage) {
+			this.model = model;
+			this.control = control;
+			Scene scene = new Scene(this.pane, 700, 340);
+			primaryStage.setScene(scene);
+			primaryStage.setTitle("Verwaltung von städtischen Einrichtungen");
+			primaryStage.show();
+			this.initKomponenten();
+			this.initListener();
+	}
+	
+	private Pane pane     					= new  Pane();
+    private Label lblAnzeige   	 	    	= new Label("Anzeige");
+    private TextArea txtAnzeige  			= new TextArea();
+	private Button btnAnzeige 		 		= new Button("Anzeige");
+    
+    public TextArea getTxtAnzeige() {
+		return txtAnzeige;
+	}
+    
+    private void initListener() {
+	    btnAnzeige.setOnAction(new EventHandler<ActionEvent>() {
+	    	@Override
+	        public void handle(ActionEvent e) {
+	            control.zeigeHaushaltsroboterAn();
+	        } 
+   	    });
+	}
+    private void initKomponenten(){
+       	// Labels
+     	Font font = new Font("Arial", 24); 
+    	lblAnzeige.setLayoutX(400);
+    	lblAnzeige.setLayoutY(40);
+      	lblAnzeige.setFont(font);
+       	lblAnzeige.setStyle("-fx-font-weight: bold;"); 
+   	
+       	pane.getChildren().addAll(lblAnzeige);
+    
+        // Textbereich	
+        txtAnzeige.setEditable(false);
+     	txtAnzeige.setLayoutX(400);
+    	txtAnzeige.setLayoutY(90);
+     	txtAnzeige.setPrefWidth(270);
+    	txtAnzeige.setPrefHeight(185);
+       	pane.getChildren().add(txtAnzeige); 
+       	
+        // Buttons
+        btnAnzeige.setLayoutX(400);
+        btnAnzeige.setLayoutY(290);
+        pane.getChildren().addAll(btnAnzeige); 
+   }
+    
+    void zeigeInformationsfensterAn(String meldung){
+    	new MeldungsfensterAnzeiger(AlertType.INFORMATION,
+    		"Information", meldung).zeigeMeldungsfensterAn();
+    }	
+}

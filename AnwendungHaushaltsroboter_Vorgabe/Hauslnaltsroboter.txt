@@ -1,0 +1,331 @@
+========================================================================
+PRAKTIKUM 4 SPICKZETTEL - HAUSHALTSROBOTER (ArrayList, Lambdas, JUnit 5)
+========================================================================
+NICHT ANFASSEN: Singleton, Observer/Observable, Factory-Klassen, Main,
+                RoboteruebersichtControl, CSV/TXT-Dateien!
+
+ECLIPSE SHORTCUTS (immer nutzen!):
+- Imports aufräumen / ergänzen:  Strg + Shift + O
+- Getter / Setter generieren:    Rechtsklick -> Source -> Generate Getters and Setters...
+- Code schön formatieren:        Strg + Shift + F
+
+
+========================================================================
+SCHRITT 1: src/business/Haushaltsroboter.java  (Aufgabe 4.2)
+========================================================================
+
+--- 1.1 Attribut ändern ---
+ALT:
+    private String[] farben;
+
+ERGÄNZT (danach Strg+Shift+O für java.util.ArrayList):
+    private ArrayList<String> farben;
+
+
+--- 1.2 Konstruktor ändern (Parameter bleibt String[] farben!) ---
+ALT:
+    this.farben = farben;
+
+ERGÄNZT:
+    this.setFarbenAusStringArray(farben);
+
+
+--- 1.3 Hilfsmethode hinzufügen ---
+NEU (in der Klasse ergänzen - null-Prüfung erst in Schritt 6 bei JUnit!):
+    private void setFarbenAusStringArray(String[] farben) {
+        this.farben = new ArrayList<>();
+        for (int i = 0; i < farben.length; i++) {
+            this.farben.add(farben[i]);
+        }
+    }
+
+
+--- 1.4 Getter & Setter anpassen ---
+ECLIPSE-TIPP: Alten getFarben() löschen -> Rechtsklick -> Source ->
+              Generate Getters and Setters -> nur getFarben() anhaken!
+
+ALT:
+    public String[] getFarben() { return farben; }
+    public void setFarben(String[] farben) { this.farben = farben; }
+
+ERGÄNZT (Setter behält String[]!):
+    public ArrayList<String> getFarben() {
+        return farben;
+    }
+
+    public void setFarben(String[] farben) {
+        this.setFarbenAusStringArray(farben);
+    }
+
+
+--- 1.5 getFarbenAlsString() anpassen ---
+ALT:
+    public String getFarbenAlsString(char trenner) {
+        String ergebnis = "";
+        int i = 0;
+        for (i = 0; i < this.getFarben().length - 1; i++) {
+            ergebnis = ergebnis + this.getFarben().[i] + trenner;
+        }
+        return ergebnis + this.getFarben()[i];
+    }
+
+ERGÄNZT (isEmpty-Check + length->size() + [i]->get(i)):
+    public String getFarbenAlsString(char trenner) {
+        String ergebnis = "";
+        if (farben.isEmpty()) {
+            return "";
+        }
+        int i = 0;
+        for (i = 0; i < this.getFarben().size() - 1; i++) {
+            ergebnis = ergebnis + this.getFarben().get(i) + trenner;
+        }
+        return ergebnis + this.getFarben().get(i);
+    }
+
+
+========================================================================
+SCHRITT 2: src/business/HaushaltsroboterModel.java  (Aufgabe 4.2)
+========================================================================
+
+--- 2.1 Attribut ändern ---
+ALT:
+    private Haushaltsroboter haushaltsroboter;
+
+ERGÄNZT (danach Strg+Shift+O):
+    private ArrayList<Haushaltsroboter> haushaltsroboterListe = new ArrayList<>();
+
+
+--- 2.2 Getter ersetzen ---
+ECLIPSE-TIPP: Alten getHaushaltsroboter() löschen -> Source ->
+              Generate Getters and Setters -> nur getHaushaltsroboterListe()!
+
+ERGÄNZT:
+    public ArrayList<Haushaltsroboter> getHaushaltsroboterListe() {
+        return this.haushaltsroboterListe;
+    }
+
+
+--- 2.3 Setter durch add-Methode ersetzen ---
+ALT:
+    public void setHaushaltsroboter(Haushaltsroboter haushaltsroboter) {
+        this.haushaltsroboter = haushaltsroboter;
+        notifyObservers();
+    }
+
+ERGÄNZT:
+    public void addHaushaltsroboter(Haushaltsroboter haushaltsroboter) {
+        this.haushaltsroboterListe.add(haushaltsroboter);
+        notifyObservers();
+    }
+
+
+--- 2.4 leseAusDatei(String typ) anpassen ---
+ALT (unterer Teil nach String[] zeile = reader.leseAusDatei();):
+    this.haushaltsroboter = new Haushaltsroboter(zeile[0],
+        Float.parseFloat(zeile[1]),
+        zeile[2],
+        zeile[3],
+        zeile[4].split("_"));
+    reader.schliesseDatei();
+    notifyObservers();
+
+ERGÄNZT (kein zweites notifyObservers(), da add schon benachrichtigt!):
+    reader.schliesseDatei();
+    addHaushaltsroboter(new Haushaltsroboter(zeile[0],
+        Float.parseFloat(zeile[1]),
+        zeile[2],
+        zeile[3],
+        zeile[4].split("_")));
+
+
+--- 2.5 schreibeHaushaltsroboterInCsvDatei() anpassen ---
+ALT:
+    public void schreibeHaushaltsroboterInCsvDatei() throws IOException {
+        BufferedWriter aus = new BufferedWriter(
+            new FileWriter("HaushaltsroboterAusgabe.csv", true));
+        aus.write(haushaltsroboter.gibHaushaltsroboterZurueck(';'));
+        aus.close();
+    }
+
+ERGÄNZT (for-each Schleife über die Liste):
+    public void schreibeHaushaltsroboterInCsvDatei() throws IOException {
+        BufferedWriter aus = new BufferedWriter(
+            new FileWriter("HaushaltsroboterAusgabe.csv", false));
+        for (Haushaltsroboter roboter : this.haushaltsroboterListe) {
+            aus.write(roboter.gibHaushaltsroboterZurueck(';'));
+        }
+        aus.close();
+    }
+
+
+========================================================================
+SCHRITT 3: src/gui/guiHaushaltsRoboter/HaushaltsroboterControl.java
+========================================================================
+
+--- 3.1 In nehmeHaushaltsroboterAuf() ---
+ALT:
+    model.setHaushaltsroboter(roboter);
+
+ERGÄNZT:
+    model.addHaushaltsroboter(roboter);
+
+
+--- 3.2 zeigeHaushaltsroboterAn() ---
+ALT:
+    public void zeigeHaushaltsroboterAn() {
+        if (model.getHaushaltsroboter() != null) {
+            view.getTxtAnzeige().setText(
+                model.getHaushaltsroboter().gibHaushaltsroboterZurueck(' '));
+        } else {
+            view.zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+        }
+    }
+
+ERGÄNZT:
+    public void zeigeHaushaltsroboterAn() {
+        if (!model.getHaushaltsroboterListe().isEmpty()) {
+            StringBuffer text = new StringBuffer();
+            for (Haushaltsroboter roboter : model.getHaushaltsroboterListe()) {
+                text.append(roboter.gibHaushaltsroboterZurueck(' '));
+                text.append("\n");
+            }
+            view.getTxtAnzeige().setText(text.toString());
+        } else {
+            view.getTxtAnzeige().clear();
+            view.zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+        }
+    }
+
+
+--- 3.3 In schreibeHaushaltsroboterInCsvDatei() (im try-Block ganz oben) ---
+NEU (optionaler Schutz bei leerer Liste):
+    if (model.getHaushaltsroboterListe().isEmpty()) {
+        view.zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+        return;
+    }
+
+
+========================================================================
+SCHRITT 4: src/gui/guiRoboterUebersicht/RoboteruebersichtView.java
+========================================================================
+
+--- 4.1 zeigeHaushaltsroboterAn() ---
+(Danach Strg+Shift+O für import business.Haushaltsroboter;)
+
+ALT:
+    public void zeigeHaushaltsroboterAn() {
+        if (haushaltsroboterModel.getHaushaltsroboter() != null) {
+            txtAnzeigeHaushaltsroboter.setText(
+                haushaltsroboterModel.getHaushaltsroboter().gibHaushaltsroboterZurueck(' '));
+        } else {
+            zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+        }
+    }
+
+ERGÄNZT:
+    public void zeigeHaushaltsroboterAn() {
+        if (!haushaltsroboterModel.getHaushaltsroboterListe().isEmpty()) {
+            StringBuffer text = new StringBuffer();
+            for (Haushaltsroboter roboter : haushaltsroboterModel.getHaushaltsroboterListe()) {
+                text.append(roboter.gibHaushaltsroboterZurueck(' '));
+                text.append("\n");
+            }
+            txtAnzeigeHaushaltsroboter.setText(text.toString());
+        } else {
+            txtAnzeigeHaushaltsroboter.clear();
+            zeigeInformationsfensterAn("Bisher wurde kein Haushaltsroboter aufgenommen!");
+        }
+    }
+
+
+========================================================================
+SCHRITT 5: src/gui/guiHaushaltsRoboter/HaushaltsroboterView.java (4.3)
+========================================================================
+In initListener() NUR die 3 Menü-Listener auf Lambdas umstellen
+(die 2 Button-Listener bleiben wie sie sind!):
+
+ALT:
+    mnItmCsvImport.setOnAction(new EventHandler<ActionEvent>() { ... });
+    mnItmTxtImport.setOnAction(new EventHandler<ActionEvent>() { ... });
+    mnItmCsvExport.setOnAction(new EventHandler<ActionEvent>() { ... });
+
+ERGÄNZT:
+    mnItmCsvImport.setOnAction(e -> control.leseAusDatei("csv"));
+    mnItmTxtImport.setOnAction(e -> control.leseAusDatei("txt"));
+    mnItmCsvExport.setOnAction(e -> control.schreibeHaushaltsroboterInCsvDatei());
+
+
+========================================================================
+SCHRITT 6: JUnit 5 Test & Fehlerkorrektur (Aufgabe 4.4)
+========================================================================
+
+--- 6.1 Testklasse in Eclipse anlegen ---
+ECLIPSE-SCHRITTE:
+1. Rechtsklick auf Projekt -> New -> Source Folder -> Name: "test"
+2. Rechtsklick auf "test" -> New -> Package -> Name: "business"
+3. Rechtsklick auf "business" -> New -> JUnit Test Case
+   -> Oben "New JUnit Jupiter test" (JUnit 5) wählen
+   -> Name: "HaushaltsroboterTest" -> Finish
+   -> Dialog "Add JUnit 5 library to the build path" mit OK bestätigen!
+
+
+--- 6.2 test/business/HaushaltsroboterTest.java ---
+NEU (Werte im ersten Test durch Vorgabe der Prüferin ersetzen!):
+    package business;
+
+    import static org.junit.jupiter.api.Assertions.*;
+    import java.util.function.BooleanSupplier;
+    import org.junit.jupiter.api.Test;
+
+    public class HaushaltsroboterTest {
+
+        @Test
+        public void testKonstruktor() {
+            Haushaltsroboter roboter = new Haushaltsroboter(
+                "Texttest", 9.0f, "2.test", "3.test",
+                new String[] { "rot", "blau", "grun" });
+            BooleanSupplier pruefung = () -> roboter.getName().equals("Texttest");
+            assertTrue(pruefung);
+        }
+
+        @Test
+        public void testKonstruktorOhneFarben() {
+            assertThrows(IllegalArgumentException.class,
+                () -> new Haushaltsroboter("Texttest", 9.0f,
+                    "2.test", "3.test", null));
+        }
+    }
+
+ECLIPSE-TIPP (Tests GETRENNT nacheinander ausführen):
+- Methode 1: Rechtsklick direkt auf den Methodennamen (z. B. "testKonstruktor")
+             -> Run As -> JUnit Test (führt NUR diese eine Methode aus!).
+- Methode 2: testKonstruktorOhneFarben() erst mit /* ... */ auskommentieren,
+             Test 1 vorzeigen, danach wieder einkommentieren.
+
+TESTLAUF 1 (vor Korrektur): Rechtsklick -> Run As -> JUnit Test
+-> Erwartet: Test 1 GRÜN, Test 2 ROT (NullPointerException).
+
+
+--- 6.3 Fehlerkorrektur in src/business/Haushaltsroboter.java ---
+ALT:
+    private void setFarbenAusStringArray(String[] farben) {
+        this.farben = new ArrayList<>();
+
+ERGÄNZT (if-Abfrage ganz oben einfügen):
+    private void setFarbenAusStringArray(String[] farben) {
+        if (farben == null) {
+            throw new IllegalArgumentException("Farben fehlen!");
+        }
+        this.farben = new ArrayList<>();
+
+TESTLAUF 2 (nach Korrektur): Rechtsklick -> Run As -> JUnit Test
+-> Erwartet: BEIDE TESTS GRÜN!
+
+
+========================================================================
+ABNAHME-CHECKLISTE (am Ende kurz prüfen)
+========================================================================
+[ ] JUnit Test laufen lassen -> 2/2 grün
+[ ] Main starten -> CSV importieren, TXT importieren, 1 Roboter eintippen
+[ ] Alle 3 Roboter stehen in BEIDEN Fenstern untereinander
+[ ] CSV-Export klicken -> HaushaltsroboterAusgabe.csv enthält alle 3
